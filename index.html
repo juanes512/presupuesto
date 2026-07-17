@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <!-- PWA: add to iPhone home screen → behaves as native app -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Presupuesto">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#080E1A">
+  <title>💳 Presupuesto</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+/* ── Design tokens ─────────────────────────────────────────── */
+:root {
+  --bg:     #080E1A;
+  --s1:     #0E1927;
+  --s2:     #152234;
+  --bdr:    #1D3050;
+  --brand:  #C8001C;
+  --green:  #00C47A;
+  --amber:  #FFA800;
+  --danger: #FF3B30;
+  --txt:    #EEF4FF;
+  --txt2:   #6B8EB5;
+  --txt3:   #3A5475;
+  --r:      20px;        /* card border-radius */
+  --fnt:    'Inter', system-ui, -apple-system, sans-serif;
+}
+
+/* ── Reset ──────────────────────────────────────────────────── */
+*, *::before, *::after {
+  box-sizing: border-box; margin: 0; padding: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+html { height: 100%; }
+body {
+  min-height: 100%; background: var(--bg); color: var(--txt);
+  font-family: var(--fnt);
+  padding-bottom: max(2rem, env(safe-area-inset-bottom, 2rem));
+}
+.hidden { display: none !important; }
+button { font-family: var(--fnt); cursor: pointer; border: none; }
+
+/* ── Setup overlay ──────────────────────────────────────────── */
+#setup-overlay {
+  position: fixed; inset: 0; z-index: 200;
+  background: var(--bg);
+  display: flex; align-items: center; justify-content: center;
+  padding: 1.5rem;
+}
+.setup-box {
+  background: var(--s1); border: 1px solid var(--bdr);
+  border-radius: 24px; padding: 2rem;
+  width: 100%; max-width: 420px;
+}
+.setup-logo {
+  width: 56px; height: 56px; border-radius: 16px;
+  background: var(--brand);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 28px; margin-bottom: 1.75rem;
+}
+.setup-box h2 { font-size: 1.4rem; font-weight: 800; margin-bottom: .5rem; }
+.setup-box .desc {
+  color: var(--txt2); font-size: .875rem; line-height: 1.6; margin-bottom: 1.75rem;
+}
+.field-lbl {
+  display: block; font-size: .65rem; font-weight: 700;
+  letter-spacing: .1em; text-transform: uppercase;
+  color: var(--txt2); margin-bottom: .45rem;
+}
+.url-input {
+  display: block; width: 100%;
+  background: var(--s2); border: 1.5px solid var(--bdr); border-radius: 12px;
+  color: var(--txt); font-size: .78rem; padding: .875rem 1rem;
+  outline: none; margin-bottom: 1rem;
+  font-family: ui-monospace, 'Cascadia Code', monospace;
+  transition: border-color .15s;
+}
+.url-input:focus { border-color: var(--brand); }
+.url-input::placeholder { color: var(--txt3); }
+
+/* ── Primary button ─────────────────────────────────────────── */
+.btn-p {
+  display: block; width: 100%;
+  background: var(--brand); color: #fff; border: none;
+  border-radius: 12px; font-size: .95rem; font-weight: 700;
+  padding: .9rem; transition: opacity .15s;
+}
+.btn-p:hover  { opacity: .9; }
+.btn-p:active { opacity: .8; }
+
+/* ── Header ─────────────────────────────────────────────────── */
+#app-header {
+  position: sticky; top: 0; z-index: 50;
+  background: var(--bg); border-bottom: 1px solid var(--bdr);
+  padding: .8rem 1.25rem;
+  padding-top: max(.8rem, env(safe-area-inset-top, .8rem));
+}
+.hdr {
+  display: flex; align-items: center; justify-content: space-between;
+  max-width: 480px; margin: 0 auto;
+}
+.hdr-left { display: flex; align-items: center; gap: .65rem; }
+.brand-dot {
+  width: 34px; height: 34px; border-radius: 9px;
+  background: var(--brand); flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center; font-size: 18px;
+}
+.hdr-title { font-size: .95rem; font-weight: 700; line-height: 1.2; }
+.hdr-sub   { font-size: .7rem; color: var(--txt2); margin-top: 1px; }
+.hdr-acts  { display: flex; gap: .45rem; }
+.icon-btn {
+  background: var(--s2); border: 1px solid var(--bdr); border-radius: 8px;
+  color: var(--txt2); font-size: 1rem; padding: .4rem .55rem;
+  transition: all .15s; line-height: 1;
+}
+.icon-btn:hover { color: var(--txt); border-color: var(--txt3); }
+
+/* ── Main layout ────────────────────────────────────────────── */
+main {
+  max-width: 480px; margin: 0 auto;
+  padding: 1rem 1.125rem;
+  display: flex; flex-direction: column; gap: .875rem;
+}
+
+/* ── State cards ────────────────────────────────────────────── */
+.state-card {
+  background: var(--s1); border: 1px solid var(--bdr);
+  border-radius: var(--r); padding: 3rem 1.5rem;
+  text-align: center; color: var(--txt2);
+}
+.state-card .ico { font-size: 2.25rem; margin-bottom: .875rem; }
+.state-card p    { font-size: .875rem; line-height: 1.5; }
+
+/* ── Gauge card ─────────────────────────────────────────────── */
+.gauge-card {
+  background: var(--s1); border: 1px solid var(--bdr);
+  border-radius: var(--r); padding: 2rem 1.5rem;
+  display: flex; flex-direction: column; align-items: center;
+}
+.gauge-wrap {
+  position: relative; width: 176px; height: 176px; margin-bottom: 1.125rem;
+}
+.gauge-wrap svg { width: 100%; height: 100%; }
+
+/* Gauge center text — not rotated */
+.gauge-center {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  pointer-events: none;
+}
+#gauge-pct {
+  font-size: 2.4rem; font-weight: 800;
+  letter-spacing: -.04em; line-height: 1;
+  transition: color .4s;
+}
+.g-sub {
+  font-size: .6rem; font-weight: 700; letter-spacing: .1em;
+  text-transform: uppercase; color: var(--txt2); margin-top: 6px;
+}
+#total-amount {
+  font-size: 1.9rem; font-weight: 700;
+  letter-spacing: -.03em; line-height: 1;
+}
+#total-subtitle { color: var(--txt2); font-size: .8rem; margin-top: .25rem; }
+#total-remaining { font-size: .78rem; font-weight: 600; margin-top: .15rem; transition: color .3s; }
+
+/* ── Section label ──────────────────────────────────────────── */
+.sec-lbl {
+  font-size: .65rem; font-weight: 700; letter-spacing: .1em;
+  text-transform: uppercase; color: var(--txt2); margin-bottom: 1rem;
+}
+
+/* ── Categories card ────────────────────────────────────────── */
+.cat-card {
+  background: var(--s1); border: 1px solid var(--bdr);
+  border-radius: var(--r); padding: 1.5rem;
+}
+.cat-item { margin-bottom: .875rem; }
+.cat-item:last-child { margin-bottom: 0; }
+
+.cat-row {
+  display: flex; align-items: center;
+  justify-content: space-between; margin-bottom: 5px;
+}
+.cat-name {
+  display: flex; align-items: center; gap: .4rem;
+  font-size: .85rem; font-weight: 500;
+}
+.cat-emoji { font-size: .95rem; line-height: 1; }
+.cat-vals  { display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
+.cat-spent { font-size: .8rem; font-weight: 600; }
+.cat-of    { font-size: .73rem; color: var(--txt2); }
+.cat-badge {
+  font-size: .6rem; font-weight: 700;
+  padding: 1px 5px; border-radius: 99px; margin-left: 4px;
+}
+.p-track { height: 4px; background: var(--s2); border-radius: 99px; overflow: hidden; }
+.p-fill  {
+  height: 100%; border-radius: 99px;
+  transition: width .8s cubic-bezier(.34,1.1,.64,1);
+}
+
+/* ── Transactions card ──────────────────────────────────────── */
+.tx-card {
+  background: var(--s1); border: 1px solid var(--bdr);
+  border-radius: var(--r); padding: 1.5rem;
+}
+.tx-item {
+  display: flex; align-items: center; gap: .7rem;
+  padding: .55rem 0; border-bottom: 1px solid var(--bdr);
+}
+.tx-item:last-child { border-bottom: none; }
+.tx-ico {
+  width: 36px; height: 36px; flex-shrink: 0;
+  background: var(--s2); border-radius: 10px;
+  display: flex; align-items: center; justify-content: center; font-size: 16px;
+}
+.tx-info { flex: 1; min-width: 0; }
+.tx-merch {
+  font-size: .82rem; font-weight: 500;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.tx-meta  { font-size: .68rem; color: var(--txt2); margin-top: 2px; }
+.tx-amt   {
+  font-size: .85rem; font-weight: 600;
+  white-space: nowrap; margin-left: .5rem; flex-shrink: 0;
+}
+.empty-msg { font-size: .82rem; color: var(--txt2); text-align: center; padding: 1.5rem 0; }
+
+/* ── Refresh timestamp ──────────────────────────────────────── */
+#last-updated { text-align: center; font-size: .65rem; color: var(--txt3); }
+
+/* ── Settings bottom sheet ──────────────────────────────────── */
+#settings-overlay {
+  position: fixed; inset: 0; z-index: 200;
+  background: rgba(8,14,26,.9);
+  display: flex; align-items: flex-end; justify-content: center;
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+}
+.s-sheet {
+  background: var(--s1); border: 1px solid var(--bdr);
+  border-radius: 24px 24px 0 0;
+  padding: 1rem 1.5rem max(3rem, env(safe-area-inset-bottom, 3rem));
+  width: 100%; max-width: 480px;
+}
+.s-handle {
+  width: 36px; height: 4px; background: var(--bdr);
+  border-radius: 99px; margin: 0 auto 1.25rem;
+}
+.s-sheet h2 { font-size: 1.05rem; font-weight: 700; margin-bottom: 1.25rem; }
+.s-acts { display: flex; gap: .7rem; margin-top: .5rem; }
+.btn-g {
+  background: transparent; border: 1px solid var(--bdr); border-radius: 12px;
+  color: var(--txt2); font-size: .9rem; font-weight: 600;
+  padding: .8rem 1.25rem; transition: opacity .15s;
+}
+.btn-g:hover { opacity: .8; }
+  </style>
+</head>
+<body>
+
+<!-- ════════════ Setup (primera vez) ════════════ -->
+<div id="setup-overlay">
+  <div class="setup-box">
+    <div class="setup-logo">💳</div>
+    <h2>Presupuesto Davivienda</h2>
+    <p class="desc">
+      Conecta tu Google Apps Script para ver tus gastos en tiempo real
+      sin abrir la app del banco.
+    </p>
+    <label class="field-lbl" for="setup-url">URL de Google Apps Script</label>
+    <input id="setup-url" class="url-input" type="url"
+      placeholder="https://script.google.com/macros/s/…/exec"
+      autocomplete="off" autocorrect="off" spellcheck="false">
+    <button class="btn-p" onclick="saveSetup()">Conectar →</button>
+  </div>
+</div>
+
+<!-- ════════════ Settings (bottom sheet) ════════════ -->
+<div id="settings-overlay" class="hidden" onclick="closeSettings()">
+  <div class="s-sheet" onclick="event.stopPropagation()">
+    <div class="s-handle"></div>
+    <h2>⚙️ Configuración</h2>
+    <label class="field-lbl" for="cfg-url">URL de Google Apps Script</label>
+    <input id="cfg-url" class="url-input" type="url"
+      autocomplete="off" autocorrect="off" spellcheck="false">
+    <div class="s-acts">
+      <button class="btn-g" onclick="closeSettings()">Cancelar</button>
+      <button class="btn-p" style="flex:1" onclick="saveSettings()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════ Header ════════════ -->
+<header id="app-header" class="hidden">
+  <div class="hdr">
+    <div class="hdr-left">
+      <div class="brand-dot">💳</div>
+      <div>
+        <div class="hdr-title">Presupuesto</div>
+        <div class="hdr-sub" id="month-label">—</div>
+      </div>
+    </div>
+    <div class="hdr-acts">
+      <button class="icon-btn" id="refresh-btn" title="Actualizar" onclick="loadData()">↻</button>
+      <button class="icon-btn" title="Configuración" onclick="openSettings()">⚙</button>
+    </div>
+  </div>
+</header>
+
+<!-- ════════════ Main ════════════ -->
+<main id="app-main" class="hidden">
+
+  <!-- Loading -->
+  <div id="state-loading" class="state-card">
+    <div class="ico">⏳</div>
+    <p>Cargando gastos…</p>
+  </div>
+
+  <!-- Error -->
+  <div id="state-error" class="state-card hidden">
+    <div class="ico">⚠️</div>
+    <p id="error-msg" style="margin-bottom:1rem">No se pudo conectar.</p>
+    <button class="btn-p" style="max-width:180px;margin:0 auto" onclick="loadData()">Reintentar</button>
+  </div>
+
+  <!-- Dashboard -->
+  <div id="dashboard" class="hidden">
+
+    <!-- ── Gauge card ── -->
+    <div class="gauge-card">
+      <div class="gauge-wrap">
+        <svg viewBox="0 0 100 100" fill="none" aria-hidden="true">
+          <!--
+            Gauge de 270°.
+            rotate(135 50 50) mueve el inicio de 3-en-punto a la posición 7:30,
+            y el arco cierra en 4:30, dejando la brecha en la parte inferior.
+            FULL_ARC = 2π×42×(270/360) ≈ 197.9
+          -->
+          <!-- Track gris -->
+          <circle cx="50" cy="50" r="42"
+            stroke="var(--bdr)" stroke-width="7.5" stroke-linecap="round"
+            stroke-dasharray="197.9 99999"
+            transform="rotate(135 50 50)"/>
+          <!-- Fill de color (animado vía JS) -->
+          <circle id="gauge-fill"
+            cx="50" cy="50" r="42"
+            stroke="#00C47A" stroke-width="7.5" stroke-linecap="round"
+            stroke-dasharray="0 99999"
+            transform="rotate(135 50 50)"
+            style="transition:stroke-dasharray .85s cubic-bezier(.34,1.2,.64,1),stroke .4s ease"/>
+        </svg>
+        <div class="gauge-center">
+          <div id="gauge-pct">—</div>
+          <div class="g-sub">del límite</div>
+        </div>
+      </div>
+
+      <div id="total-amount">$0</div>
+      <div id="total-subtitle"></div>
+      <div id="total-remaining"></div>
+    </div>
+
+    <!-- ── Categories card ── -->
+    <div class="cat-card">
+      <div class="sec-lbl">Por categoría</div>
+      <div id="cats-list"></div>
+    </div>
+
+    <!-- ── Transactions card ── -->
+    <div class="tx-card">
+      <div class="sec-lbl">Últimas compras</div>
+      <div id="tx-list"></div>
+    </div>
+
+    <div id="last-updated"></div>
+  </div><!-- /dashboard -->
+
+</main>
+
+<script>
+'use strict';
+
+// ── State ──────────────────────────────────────────────────────────────────
+let API   = localStorage.getItem('dav_api_v1') || '';
+let timer = null;
+
+const COLORS = { green: '#00C47A', amber: '#FFA800', danger: '#FF3B30', dim: '#6B8EB5' };
+const FULL_ARC = 197.9; // 270° of circle r=42
+
+// ── Emojis por categoría ───────────────────────────────────────────────────
+const EM = {
+  Supermercado:'🛒', Restaurantes:'🍽️', Cafés:'☕', Gasolina:'⛽',
+  Ropa:'👗', Farmacia:'💊', Transporte:'🚗', Hogar:'🏠',
+  Delivery:'📦', Entretenimiento:'🎬', Tecnología:'📱', Otros:'💸'
+};
+
+// ── Boot ───────────────────────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', () => {
+  if (API) { showApp(); loadData(); }
+});
+
+function showApp() {
+  hide('setup-overlay'); show('app-header'); show('app-main');
+  if (!timer) timer = setInterval(loadData, 120_000); // auto-refresh cada 2 min
+}
+
+// ── Carga de datos ─────────────────────────────────────────────────────────
+async function loadData() {
+  const btn = el('refresh-btn');
+  if (btn) { btn.style.opacity = '.4'; btn.style.pointerEvents = 'none'; }
+
+  show('state-loading'); hide('state-error'); hide('dashboard');
+
+  try {
+    const d = await apiFetch(`${API}?action=summary`);
+    if (d.error) throw new Error(d.error);
+    render(d);
+    hide('state-loading'); show('dashboard');
+  } catch (e) {
+    el('error-msg').textContent = e.message;
+    hide('state-loading'); show('state-error');
+  } finally {
+    if (btn) { btn.style.opacity = ''; btn.style.pointerEvents = ''; }
+  }
+}
+
+/**
+ * Fetch con JSONP como fallback automático si CORS falla.
+ * GAS soporta ?callback=fn cuando hay problemas de CORS.
+ */
+async function apiFetch(url) {
+  try {
+    const r = await fetch(url, { cache: 'no-cache' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return r.json();
+  } catch (_) {
+    // Fallback JSONP (solo GET, funciona para el dashboard)
+    return new Promise((resolve, reject) => {
+      const fn = '__davCb' + Date.now();
+      const s  = document.createElement('script');
+      let done = false;
+
+      window[fn] = data => {
+        done = true; delete window[fn]; s.remove(); resolve(data);
+      };
+
+      s.src     = url + '&callback=' + fn;
+      s.onerror = () => {
+        if (!done) { delete window[fn]; reject(new Error('No se pudo conectar. Revisa la URL en ⚙️')); }
+      };
+
+      document.head.appendChild(s);
+      setTimeout(() => {
+        if (!done) { delete window[fn]; s.remove(); reject(new Error('Tiempo de espera agotado.')); }
+      }, 12_000);
+    });
+  }
+}
+
+// ── Renderizado ────────────────────────────────────────────────────────────
+function render(d) {
+  // ── Mes
+  el('month-label').textContent = fmtMonth(d.month);
+
+  // ── Gauge
+  const total = d.total   || 0;
+  const limit = d.totalLimit || 0;
+  const pct   = limit > 0 ? Math.min(Math.round((total / limit) * 100), 100) : 0;
+  const col   = !limit ? COLORS.dim
+              : pct < 60  ? COLORS.green
+              : pct < 80  ? COLORS.amber
+              : COLORS.danger;
+
+  const fill = pct > 0 ? Math.max(7, (pct / 100) * FULL_ARC) : 0;
+  el('gauge-fill').setAttribute('stroke-dasharray', `${fill.toFixed(1)} 99999`);
+  el('gauge-fill').setAttribute('stroke', col);
+  el('gauge-pct').textContent = limit > 0 ? pct + '%' : '—';
+  el('gauge-pct').style.color = col;
+
+  // ── Total amounts
+  el('total-amount').textContent = cop(total);
+  if (limit > 0) {
+    const rem = limit - total;
+    el('total-subtitle').textContent = 'de ' + cop(limit);
+    el('total-remaining').textContent = rem >= 0
+      ? cop(rem) + ' disponibles'
+      : '⚠ ' + cop(-rem) + ' sobre el límite';
+    el('total-remaining').style.color = rem >= 0 ? COLORS.dim : COLORS.danger;
+  } else {
+    el('total-subtitle').textContent = 'sin límite configurado';
+    el('total-remaining').textContent = (d.txCount || 0) + ' transacciones este mes';
+    el('total-remaining').style.color = COLORS.dim;
+  }
+
+  // ── Categories
+  renderCategories(d.byCategory || {}, d.budgets || {});
+
+  // ── Transactions
+  renderTx(d.recent || []);
+
+  // ── Last updated
+  if (d.lastUpdated) {
+    const t = new Date(d.lastUpdated)
+      .toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
+    el('last-updated').textContent = 'Actualizado a las ' + t;
+  }
+}
+
+function renderCategories(byCat, budgets) {
+  const root = el('cats-list');
+  root.innerHTML = '';
+
+  const allKeys = [...new Set([
+    ...Object.keys(byCat),
+    ...Object.keys(budgets).filter(k => k !== 'TOTAL')
+  ])];
+
+  const items = allKeys
+    .map(n => ({ n, s: byCat[n] || 0, l: budgets[n] || 0 }))
+    .filter(c => c.s > 0 || c.l > 0)
+    .sort((a, b) => {
+      // Más cerca del límite → arriba
+      const pa = a.l ? a.s / a.l : (a.s ? 2 : 0);
+      const pb = b.l ? b.s / b.l : (b.s ? 2 : 0);
+      return pb - pa;
+    });
+
+  if (!items.length) {
+    root.innerHTML = '<p class="empty-msg">Sin categorías aún</p>';
+    return;
+  }
+
+  items.forEach(({ n, s, l }) => {
+    const p = l > 0 ? Math.min((s / l) * 100, 100) : null;
+    const c = p === null ? COLORS.dim
+            : p < 60 ? COLORS.green
+            : p < 80 ? COLORS.amber
+            : COLORS.danger;
+
+    const div = document.createElement('div');
+    div.className = 'cat-item';
+    div.innerHTML =
+      `<div class="cat-row">
+        <div class="cat-name">
+          <span class="cat-emoji">${EM[n] || '💸'}</span>
+          <span>${n}</span>
+        </div>
+        <div class="cat-vals">
+          <span class="cat-spent">${cop(s)}</span>
+          ${l ? `<span class="cat-of"> / ${cop(l)}</span>` : ''}
+          ${p !== null
+            ? `<span class="cat-badge" style="color:${c};background:${c}22">${Math.round(p)}%</span>`
+            : ''}
+        </div>
+      </div>
+      <div class="p-track">
+        <div class="p-fill" style="width:${p || 0}%;background:${c}"></div>
+      </div>`;
+    root.appendChild(div);
+  });
+}
+
+function renderTx(txs) {
+  const root = el('tx-list');
+  root.innerHTML = '';
+
+  if (!txs.length) {
+    root.innerHTML = '<p class="empty-msg">Sin compras este mes</p>';
+    return;
+  }
+
+  txs.forEach(tx => {
+    const row = document.createElement('div');
+    row.className = 'tx-item';
+    const meta = [tx.category, tx.date, tx.time].filter(Boolean).join(' · ');
+    row.innerHTML =
+      `<div class="tx-ico">${EM[tx.category] || '💸'}</div>
+       <div class="tx-info">
+         <div class="tx-merch">${tx.merchant}</div>
+         <div class="tx-meta">${meta}</div>
+       </div>
+       <div class="tx-amt">${cop(tx.amount)}</div>`;
+    root.appendChild(row);
+  });
+}
+
+// ── Setup & Settings ───────────────────────────────────────────────────────
+function saveSetup() {
+  const u = el('setup-url').value.trim();
+  if (!u.startsWith('https://')) {
+    alert('La URL debe empezar con https://'); return;
+  }
+  localStorage.setItem('dav_api_v1', u);
+  API = u; showApp(); loadData();
+}
+
+function openSettings() {
+  el('cfg-url').value = API; show('settings-overlay');
+}
+function closeSettings() { hide('settings-overlay'); }
+function saveSettings() {
+  const u = el('cfg-url').value.trim();
+  if (!u.startsWith('https://')) { alert('URL inválida'); return; }
+  localStorage.setItem('dav_api_v1', u);
+  API = u; closeSettings(); loadData();
+}
+
+// ── Helpers ────────────────────────────────────────────────────────────────
+
+/** Formatea COP: $2.3M · $450K · $23.5K */
+function cop(n) {
+  const v = +n || 0;
+  if (v >= 1e6)  return '$' + (v / 1e6).toFixed(v >= 10e6 ? 0 : 1).replace(/\.0$/, '') + 'M';
+  if (v >= 1e3)  return '$' + Math.round(v / 1e3) + 'K';
+  return '$' + Math.round(v);
+}
+
+function fmtMonth(m) {
+  if (!m) return '—';
+  const [y, mo] = m.split('-');
+  const meses = ['Enero','Febrero','Marzo','Abril','Mayo','Junio',
+                 'Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+  return meses[+mo - 1] + ' ' + y;
+}
+
+function el(id)   { return document.getElementById(id); }
+function show(id) { el(id)?.classList.remove('hidden'); }
+function hide(id) { el(id)?.classList.add('hidden'); }
+</script>
+</body>
+</html>
